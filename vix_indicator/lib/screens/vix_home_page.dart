@@ -19,7 +19,6 @@ extension on ChartRange {
   };
 }
 
-
 class VixHomePage extends StatefulWidget {
   const VixHomePage({
     super.key, 
