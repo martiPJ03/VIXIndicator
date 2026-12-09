@@ -20,7 +20,7 @@ The app currently calls external providers directly from every install. The goal
 6. The local intraday store becomes redundant once the backend serves `range=1d`; remove it after cutover.
 
 ## 3. Proposed final architecture
-Flutter -> FastAPI (`/api/v1`) -> PostgreSQL <- Collector (APScheduler, 5 min) -> Yahoo Finance (intraday + daily).
+Flutter -> FastAPI (`/api/v1`) -> PostgreSQL <- Collector (APScheduler, 5 min) -> Yahoo Finance (intraday + daily). For the MVP all of this runs in Docker on the user's PC (section 9).
 
 Simplification vs. the suggested layout: one deployable image, two processes from the same code base.
 - `web` process: uvicorn serving the API; **no scheduler inside it**.
@@ -73,7 +73,7 @@ Modify (minimal):
 - `lib/screens/vix_home_page.dart`: enable 1D (remove `serviceRange == null` disable), fetch per range on selection, show stale/delayed banner and error/retry states, add `mounted` guard, add pull-to-refresh. Optionally use timestamp-based x-values so gaps render correctly (separate, optional step).
 - `lib/services/background_service.dart`: stop using `IntradayHistoryStorageService`; fetch from backend; skip alerts when data is stale.
 - `lib/main.dart`/`MainPage`: no structural change.
-- `android/app/src/main/AndroidManifest.xml`: **add `INTERNET`** (+ `POST_NOTIFICATIONS`); required for release builds.
+- `android/app/src/main/AndroidManifest.xml`: **add `INTERNET`** (+ `POST_NOTIFICATIONS`); required for release builds. For the self-hosted MVP also add `android:networkSecurityConfig` pointing to a config that allows cleartext HTTP only for the PC's LAN IP (skip if using a Cloudflare HTTPS URL).
 - New `lib/config/app_config.dart`: base URL via `--dart-define=API_BASE_URL`.
 - Delete after cutover: `intraday_history_storage_service.dart`, `intraday_point.dart`, CBOE URLs.
 - Replace `test/widget_test.dart` with real unit tests.
@@ -84,18 +84,28 @@ Reuse unchanged: `ThresholdStorageService`, `HistoryRangeStorageService`, `Notif
 2. **Ingestion**: provider interface; Yahoo implementation (intraday + daily) with fixtures; validators; `collector.run_once` (advisory lock, timeout, 3 retries with exponential backoff + jitter, status updates); APScheduler worker (`max_instances=1`, `coalesce=True`); `seed.py` backfilling `vix_daily` with a single Yahoo `range=5y&interval=1d` request (run once, manually, never on a schedule) plus ~30d of Yahoo intraday (Yahoo 1m is limited to ~7 days per request and ~30 days overall, so seed 5m for the remainder); retention job.
 3. **API**: schemas, `/latest`, `/history`, staleness logic, validation, rate limiting, error envelope, caching headers.
 4. **Flutter integration**: items in section 6, behind a single base-URL config; manual test on emulator against the local docker stack (Android emulator uses `10.0.2.2`, which needs cleartext in debug only).
-5. **Testing + deployment**: see below.
+5. **Testing + local deployment**: see below; deploy = `docker compose up -d` on the PC (section 9), firewall rule, reserved LAN IP, power plan, backup task.
 
 ## 8. Testing strategy
 - Backend (pytest, Postgres via docker/testcontainers): provider parsers against saved Yahoo fixtures (including null candles, empty result, HTTP 429/5xx); validator edge cases; upsert idempotency; staleness across weekday/weekend/holiday; history range/interval validation and downsampling; rate-limit 429; collector failure keeps last valid data; advisory lock prevents concurrent runs.
 - Acceptance check for "one Yahoo call per cycle": run N concurrent API clients (e.g. `hey`/locust) for a cycle and assert via a counter/log on the provider that exactly one request was made.
 - Flutter: unit tests for `fromApiJson`, `VixService`/`VixHistoryService` with `MockClient` (`http/testing.dart`), a widget test for the stale banner and error states; fix/replace `widget_test.dart`.
 
-## 9. Deployment strategy
-- Render (or Railway): one Docker image; services = `web` (uvicorn), `worker` (`python -m app.worker`, exactly 1 instance), managed Postgres. Free web tiers sleep, so use a paid starter for the web service to avoid cold starts; the worker needs an always-on instance.
-- Env vars: `DATABASE_URL`, `YAHOO_BASE_URL`, `COLLECT_INTERVAL_MINUTES`, `STALE_AFTER_MINUTES`, `RATE_LIMIT`, `LOG_LEVEL`. No secrets in the app or in git.
-- Run `alembic upgrade head` on deploy; run `seed.py` once. Use the Postgres backup of the managed plan.
-- Release build points to prod with `--dart-define=API_BASE_URL=https://...`.
+## 9. Deployment strategy (MVP: self-hosted on the user's Windows PC, $0)
+**Decision:** for the MVP the whole stack runs on the user's own PC via Docker Desktop (WSL2 backend) using the same `docker-compose.yml` (api, worker, postgres). Because it is the same image and compose file, moving to a VPS or Render later is a config change, not a rewrite.
+
+- **Run:** `docker compose up -d` with `restart: unless-stopped` on all services; enable Docker Desktop "Start when you sign in". Postgres data lives in a named volume (not in OneDrive: do not place the repo's volume/data dir inside the OneDrive-synced folder, since sync can corrupt DB files).
+- **Env vars:** `DATABASE_URL`, `YAHOO_BASE_URL`, `COLLECT_INTERVAL_MINUTES`, `STALE_AFTER_MINUTES`, `RATE_LIMIT`, `LOG_LEVEL`. Kept in a git-ignored `.env`; no secrets in the app or in git.
+- **PC must stay awake:** set the Windows power plan to never sleep/hibernate while plugged in (`powercfg /change standby-timeout-ac 0`). If the PC is off or asleep the collector stops, data goes stale, and the app shows the stale banner. Gaps in intraday data are expected and accepted for the MVP.
+- **Reaching the API from the phone (pick one):**
+  1. *Same Wi-Fi only (default):* app uses `http://<PC-LAN-IP>:8000`. Give the PC a static/reserved IP in the router. Add a Windows Firewall inbound rule for TCP 8000 (private profile only). Android release builds block cleartext HTTP, so add a `network_security_config.xml` that permits cleartext only for the LAN host/IP (not globally).
+  2. *Away from home (optional, free):* Tailscale (private, phone and PC on the same tailnet) or a Cloudflare Tunnel (public HTTPS URL, no port forwarding). Either gives a stable URL and removes the cleartext issue for Cloudflare. Do not port-forward the router directly.
+- **Background alerts caveat:** the WorkManager task runs on the phone and also needs to reach the API; with option 1 alerts only work on the home network. Option 2 fixes this.
+- **Migrations/seed:** run `alembic upgrade head` on container start; run `seed.py` once manually.
+- **Backups:** weekly `pg_dump` via a scheduled task to a folder outside OneDrive (or a copy to external disk). Intraday data is disposable; `vix_daily` is the data worth keeping.
+- **Yahoo traffic:** requests come from the home IP at one call per 5 min plus the single seed run, which is far below what triggered the CBOE ban. Do not run the seed repeatedly, and tests must use fixtures.
+- **Release build:** `--dart-define=API_BASE_URL=http://<PC-LAN-IP>:8000` (or the Tailscale/Cloudflare URL). Android emulator uses `http://10.0.2.2:8000`.
+- **Later migration path (post-MVP):** a ~$5/month VPS running the same compose file, or Render (about $15-25/month). Not needed until others use the app or 24/7 uptime matters.
 
 ## 10. Risks and unresolved questions
 - **Single-provider risk**: with CBOE out, Yahoo is the only source. Mitigations: polite request rate (one call per 5 min), identifying User-Agent, last-valid-data preservation, stale flag, and the provider interface for a later swap. Also keep the 1D/daily Yahoo calls minimal and cache responses to avoid repeating the IP ban we hit with CBOE; dev/tests must use saved fixtures, not live calls.
@@ -105,8 +115,9 @@ Reuse unchanged: `ThresholdStorageService`, `HistoryRangeStorageService`, `Notif
 - VIX trading hours and holidays: need a small market calendar (CBOE VIX hours ~03:15-16:15 ET weekdays plus the NYSE/CBOE holidays) for staleness and gap logic. Using a library such as `exchange_calendars` vs. a small hand-maintained list is undecided.
 - Background alerts are still client-side, Android-only, every 15 min, with no alert deduplication. A known limitation until the server-side/FCM phase.
 - Switching to timestamp-based chart x-axis is optional but changes chart code; decide whether it is in scope.
-- Cost: paid worker plus DB is roughly $15-25/month on Render. Confirm the budget.
-- Decisions for the user: hosting choice, the data-rights stance, and whether 1W should be intraday or 1h aggregated.
+- **Self-hosting risks (MVP):** availability equals PC uptime (sleep, reboot, Windows Update, home internet outage all create data gaps and stale data); a dynamic home IP/changing LAN IP breaks the app unless reserved or a tunnel is used; the API is reachable only on the LAN unless a tunnel is set up; no automatic failover. Accepted for the MVP.
+- Cost: $0 for the MVP (own PC, electricity aside). Later VPS about $5/month or Render about $15-25/month; confirm the budget when moving off the PC.
+- Decisions for the user: when to move off the PC, whether to add Tailscale/Cloudflare for off-home access, the data-rights stance, and whether 1W should be intraday or 1h aggregated.
 
 ## 11. Verification (end to end, after implementation)
 1. `docker compose up`; confirm the collector logs one Yahoo call per 5-min cycle and `collector_status` updates.
@@ -114,3 +125,4 @@ Reuse unchanged: `ThresholdStorageService`, `HistoryRangeStorageService`, `Notif
 3. Stop the network to Yahoo (invalid base URL): API keeps returning the last value with `is_stale=true`; no nulls written.
 4. Run the Flutter app on an emulator against the local API: all five ranges render, the stale banner appears, retry works, background threshold notification fires using backend data.
 5. Run `pytest` and `flutter test`; build a release APK and confirm network access works (`INTERNET` permission).
+6. Self-hosting checks: from a physical phone on the same Wi-Fi, open `http://<PC-LAN-IP>:8000/api/v1/health`; reboot the PC and confirm Docker and all three containers come back on their own; confirm the collector resumes and the stale banner clears; verify a `pg_dump` backup restores.
