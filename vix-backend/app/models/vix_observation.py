@@ -16,4 +16,4 @@ class VixObservation(OhlcMixin, Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     # The unique constraint also provides the index used for range queries.
-    ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), unique=True)
+    time_stamp: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), unique=True)

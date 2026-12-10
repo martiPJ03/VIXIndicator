@@ -49,7 +49,7 @@ vix-backend/
 
 ## 4. Database schema
 `vix_observations` (intraday 1m/5m candles)
-- `id` bigserial PK, `ts` timestamptz NOT NULL **UNIQUE**, `open/high/low/close` numeric(8,3) NOT NULL, `fetched_at` timestamptz default now(), `source` text. Index on `ts` (unique covers it).
+- `id` bigserial PK, `time_stamp` timestamptz NOT NULL **UNIQUE**, `open/high/low/close` numeric(8,3) NOT NULL, `fetched_at` timestamptz default now(), `source` text. Index on `time_stamp` (unique covers it).
 
 `vix_daily` (separate table; daily OHLC from Yahoo `interval=1d`, kept indefinitely; today's row is upserted by the collector and finalized after the close)
 - `date` date PK, `open/high/low/close`, `source`, `fetched_at`. Separate table avoids mixing granularities and makes retention trivial.
@@ -57,7 +57,7 @@ vix-backend/
 `collector_status` (single row, `id=1`)
 - `last_attempt_at`, `last_success_at`, `last_error`, `status` (`ok|error|running`), `consecutive_failures`.
 
-Inserts use `INSERT ... ON CONFLICT (ts) DO UPDATE` (the latest candle of a minute may still be forming). Validation before write: finite numbers, `low <= open,close <= high`, 5 < value < 200, timestamp not in the future, null candles skipped (Yahoo returns nulls). Retention: nightly job deletes intraday older than 30 days; before deletion roll up the day into `vix_daily` only if that day's daily row is missing.
+Inserts use `INSERT ... ON CONFLICT (time_stamp) DO UPDATE` (the latest candle of a minute may still be forming). Validation before write: finite numbers, `low <= open,close <= high`, 5 < value < 200, timestamp not in the future, null candles skipped (Yahoo returns nulls). Retention: nightly job deletes intraday older than 30 days; before deletion roll up the day into `vix_daily` only if that day's daily row is missing.
 
 ## 5. API contracts (`/api/v1`)
 - `GET /vix/latest`: `{symbol, value, change, change_percent, previous_close, timestamp, last_updated, source, status: "current|delayed|stale|unavailable", is_stale}`. Staleness: market-hours aware. Delayed if age > 20 min during market hours, stale if > 60 min during hours, or if the last observation is older than the last expected session close (so weekends are not flagged stale). 404/503 with the error envelope if the DB is empty.

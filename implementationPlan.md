@@ -20,7 +20,7 @@ Implementation Plan: VIX Backend Centralization
  - Done when: docker compose up postgres runs and psql connects.
 
  A2 - SQLAlchemy models and db.py (1h)
- - app/db.py (engine, session factory), app/models.py: vix_observations (ts timestamptz UNIQUE, OHLC numeric(8,3), fetched_at, source), vix_daily (date PK, OHLC, source, fetched_at), collector_status (single
+ - app/db.py (engine, session factory), app/models.py: vix_observations (time_stamp timestamptz UNIQUE, OHLC numeric(8,3), fetched_at, source), vix_daily (date PK, OHLC, source, fetched_at), collector_status (single
    row id=1).
  - Done when: models import and metadata matches migrationPlan section 4.
 
@@ -29,7 +29,7 @@ Implementation Plan: VIX Backend Centralization
  - Done when: alembic upgrade head on empty DB creates all tables; downgrade base cleans up.
 
  A4 - Repository layer (repo.py) (1h)
- - Functions: upsert_observations (ON CONFLICT (ts) DO UPDATE), upsert_daily, get_latest, get_previous_close, query_intraday(range, bucket) using date_bin, query_daily(range), delete_intraday_older_than(30d)
+ - Functions: upsert_observations (ON CONFLICT (time_stamp) DO UPDATE), upsert_daily, get_latest, get_previous_close, query_intraday(range, bucket) using date_bin, query_daily(range), delete_intraday_older_than(30d)
    with roll-up into vix_daily only when that day's row is missing, update_collector_status.
  - Done when: pytest against a Postgres container proves upsert idempotency, aggregation buckets and retention roll-up.
 
