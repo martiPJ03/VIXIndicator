@@ -153,7 +153,7 @@ def test_query_intraday_aggregates_into_buckets(session):
 
     result = repo.query_intraday(session, DAY, 30 * MINUTE)
 
-    assert [c.time_stamp for c in result] == [start, start + 30 * MINUTE]
+    assert [item.time_stamp for item in result] == [start, start + 30 * MINUTE]
     assert prices(result[0]) == (20, 24, 18, 23)
     assert prices(result[1]) == (23, 26, 22, 25)
 
@@ -169,7 +169,7 @@ def test_query_intraday_range_ends_at_latest_observation(session):
     result = repo.query_intraday(session, DAY, 5 * MINUTE)
 
     # The window excludes its start, so exactly one day back is left out.
-    assert [c.time_stamp for c in result] == [latest - DAY + 5 * MINUTE, latest]
+    assert [item.time_stamp for item in result] == [latest - DAY + 5 * MINUTE, latest]
 
 
 def test_query_daily_filters_by_range_and_sorts(session):

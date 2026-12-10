@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.models import CollectorStatus, VixDaily, VixObservation
 
 # A "trading day" is a calendar day at the exchange, not in UTC.
-EXCHANGE_TZ = "America/New_York"
+EXCHANGE_TIMEZONE = "America/New_York"
 
 INTRADAY_RETENTION = dt.timedelta(days=30)
 
@@ -50,7 +50,7 @@ class DailyCandle:
 
 def _trading_date(time_stamp):
     """SQL expression: the exchange-local date of a timestamptz."""
-    return cast(func.timezone(EXCHANGE_TZ, time_stamp), Date)
+    return cast(func.timezone(EXCHANGE_TIMEZONE, time_stamp), Date)
 
 
 def _first(column, order_by):
@@ -61,19 +61,19 @@ def _first(column, order_by):
 def _upsert(session: Session, model, key: str, candles: Iterable, source: str) -> int:
     # Postgres rejects a statement that touches the same row twice, so keep
     # only the last candle for each key.
-    rows = {getattr(c, key): {**asdict(c), "source": source} for c in candles}
+    rows = {getattr(candle, key): {**asdict(candle), "source": source} for candle in candles}
     if not rows:
         return 0
 
-    stmt = insert(model)
-    updated = {
-        name: stmt.excluded[name]
+    statement = insert(model)
+    updated_columns = {
+        name: statement.excluded[name]
         for name in ("open", "high", "low", "close", "source")
     }
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[key], set_={**updated, "fetched_at": func.now()}
+    statement = statement.on_conflict_do_update(
+        index_elements=[key], set_={**updated_columns, "fetched_at": func.now()}
     )
-    session.execute(stmt, list(rows.values()))
+    session.execute(statement, list(rows.values()))
     return len(rows)
 
 
@@ -99,31 +99,31 @@ def upsert_daily(
 
 def get_latest(session: Session) -> VixObservation | None:
     """The most recent intraday observation, or None if there are none."""
-    stmt = select(VixObservation).order_by(VixObservation.time_stamp.desc()).limit(1)
-    return session.scalars(stmt.execution_options(populate_existing=True)).first()
+    statement = select(VixObservation).order_by(VixObservation.time_stamp.desc()).limit(1)
+    return session.scalars(statement.execution_options(populate_existing=True)).first()
 
 
-def get_previous_close(session: Session, as_of: dt.datetime) -> Decimal | None:
-    """Close of the last daily candle before the trading day containing `as_of`."""
-    stmt = (
+def get_previous_close(session: Session, reference_time_stamp: dt.datetime) -> Decimal | None:
+    """Close of the last daily candle before the trading day containing `reference_time_stamp`."""
+    statement = (
         select(VixDaily.close)
-        .where(VixDaily.date < _trading_date(literal(as_of)))
+        .where(VixDaily.date < _trading_date(literal(reference_time_stamp)))
         .order_by(VixDaily.date.desc())
         .limit(1)
     )
-    return session.scalars(stmt).first()
+    return session.scalars(statement).first()
 
 
 def query_intraday(
-    session: Session, range_: dt.timedelta, bucket: dt.timedelta
+    session: Session, time_range: dt.timedelta, bucket: dt.timedelta
 ) -> list[Candle]:
     """Intraday candles aggregated into `bucket`-sized candles, oldest first.
 
-    The window is the `range_` ending at the latest observation (not at the
+    The window is the `time_range` ending at the latest observation (not at the
     current time), so there is still data to show while the market is closed.
     """
     latest = select(func.max(VixObservation.time_stamp)).scalar_subquery()
-    binned = (
+    bucketed_observations = (
         select(
             func.date_bin(bucket, VixObservation.time_stamp, _BUCKET_ORIGIN).label("bucket"),
             VixObservation.time_stamp,
@@ -132,34 +132,34 @@ def query_intraday(
             VixObservation.low,
             VixObservation.close,
         )
-        .where(VixObservation.time_stamp > latest - range_)
+        .where(VixObservation.time_stamp > latest - time_range)
         .subquery()
     )
-    stmt = (
+    statement = (
         select(
-            binned.c.bucket.label("time_stamp"),
-            _first(binned.c.open, binned.c.time_stamp.asc()).label("open"),
-            func.max(binned.c.high).label("high"),
-            func.min(binned.c.low).label("low"),
-            _first(binned.c.close, binned.c.time_stamp.desc()).label("close"),
+            bucketed_observations.c.bucket.label("time_stamp"),
+            _first(bucketed_observations.c.open, bucketed_observations.c.time_stamp.asc()).label("open"),
+            func.max(bucketed_observations.c.high).label("high"),
+            func.min(bucketed_observations.c.low).label("low"),
+            _first(bucketed_observations.c.close, bucketed_observations.c.time_stamp.desc()).label("close"),
         )
-        .group_by(binned.c.bucket)
-        .order_by(binned.c.bucket)
+        .group_by(bucketed_observations.c.bucket)
+        .order_by(bucketed_observations.c.bucket)
     )
-    return [Candle(**row) for row in session.execute(stmt).mappings()]
+    return [Candle(**row) for row in session.execute(statement).mappings()]
 
 
-def query_daily(session: Session, range_: dt.timedelta) -> list[VixDaily]:
-    """Daily candles in the `range_` ending at the latest one, oldest first."""
+def query_daily(session: Session, time_range: dt.timedelta) -> list[VixDaily]:
+    """Daily candles in the `time_range` ending at the latest one, oldest first."""
     latest = session.scalar(select(func.max(VixDaily.date)))
     if latest is None:
         return []
-    stmt = (
+    statement = (
         select(VixDaily)
-        .where(VixDaily.date > latest - range_)
+        .where(VixDaily.date > latest - time_range)
         .order_by(VixDaily.date)
     )
-    return list(session.scalars(stmt.execution_options(populate_existing=True)))
+    return list(session.scalars(statement.execution_options(populate_existing=True)))
 
 
 def delete_intraday_older_than(
@@ -176,10 +176,10 @@ def delete_intraday_older_than(
     observations deleted.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
-    cutoff_day = func.date_trunc("day", func.timezone(EXCHANGE_TZ, literal(now - age)))
-    cutoff = func.timezone(EXCHANGE_TZ, cutoff_day)
+    cutoff_day = func.date_trunc("day", func.timezone(EXCHANGE_TIMEZONE, literal(now - age)))
+    cutoff = func.timezone(EXCHANGE_TIMEZONE, cutoff_day)
 
-    old = (
+    old_observations = (
         select(
             _trading_date(VixObservation.time_stamp).label("date"),
             VixObservation.time_stamp,
@@ -191,18 +191,18 @@ def delete_intraday_older_than(
         .where(VixObservation.time_stamp < cutoff)
         .subquery()
     )
-    daily = select(
-        old.c.date,
-        _first(old.c.open, old.c.time_stamp.asc()),
-        func.max(old.c.high),
-        func.min(old.c.low),
-        _first(old.c.close, old.c.time_stamp.desc()),
+    daily_rollup = select(
+        old_observations.c.date,
+        _first(old_observations.c.open, old_observations.c.time_stamp.asc()),
+        func.max(old_observations.c.high),
+        func.min(old_observations.c.low),
+        _first(old_observations.c.close, old_observations.c.time_stamp.desc()),
         literal(ROLLUP_SOURCE),
-    ).group_by(old.c.date)
+    ).group_by(old_observations.c.date)
 
     session.execute(
         insert(VixDaily)
-        .from_select(["date", "open", "high", "low", "close", "source"], daily)
+        .from_select(["date", "open", "high", "low", "close", "source"], daily_rollup)
         .on_conflict_do_nothing(index_elements=["date"])
     )
     result = session.execute(
