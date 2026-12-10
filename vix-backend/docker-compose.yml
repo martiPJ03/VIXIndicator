@@ -17,5 +17,18 @@ services:
       timeout: 3s
       retries: 10
 
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Overrides the host-side URL in .env: inside compose the host is "postgres".
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-vix}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vix}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:

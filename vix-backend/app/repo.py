@@ -12,6 +12,7 @@ from typing import Literal
 
 from sqlalchemy import Date, cast, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, insert
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session
 
 from app.models import CollectorStatus, VixDaily, VixObservation
@@ -211,6 +212,14 @@ def delete_intraday_older_than(
         .execution_options(synchronize_session=False)
     )
     return result.rowcount
+
+
+def get_collector_status(session: Session) -> CollectorStatus:
+    """The collector's single status row."""
+    collector_status = session.get(CollectorStatus, 1, populate_existing=True)
+    if collector_status is None:
+        raise NoResultFound("collector_status row is missing; run alembic upgrade head")
+    return collector_status
 
 
 def update_collector_status(
