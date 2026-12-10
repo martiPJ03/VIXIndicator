@@ -1,0 +1,12 @@
+{
+  "symbol": "VIX",
+  "value": 17.42,
+  "change": null,
+  "change_percent": null,
+  "previous_close": null,
+  "timestamp": "2026-12-10T15:30:00Z",
+  "last_updated": "2026-12-10T15:32:05Z",
+  "source": "yahoo",
+  "status": "current",
+  "is_stale": false
+}

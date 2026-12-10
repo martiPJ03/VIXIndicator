@@ -1,0 +1,13 @@
+{
+  "symbol": "VIX",
+  "range": "1w",
+  "interval": "30m",
+  "data": [
+    {"timestamp": "2026-12-04T21:00:00Z", "open": 18.31, "high": 18.4, "low": 18.22, "close": 18.35},
+    {"timestamp": "2026-12-07T15:00:00Z", "open": 18.6, "high": 18.92, "low": 18.51, "close": 18.77},
+    {"timestamp": "2026-12-08T15:00:00Z", "open": 18.4, "high": 18.48, "low": 18.02, "close": 18.11},
+    {"timestamp": "2026-12-09T15:00:00Z", "open": 17.95, "high": 18.05, "low": 17.7, "close": 17.83},
+    {"timestamp": "2026-12-10T15:30:00Z", "open": 17.47, "high": 17.49, "low": 17.39, "close": 17.42}
+  ],
+  "last_updated": "2026-12-10T15:32:05Z"
+}

@@ -1,0 +1,10 @@
+{
+  "status": "degraded",
+  "database": "ok",
+  "collector": {
+    "status": "error",
+    "last_attempt_at": "2026-12-10T15:32:00Z",
+    "last_success_at": "2026-12-10T14:32:05Z",
+    "consecutive_failures": 12
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "data_unavailable",
+    "message": "No VIX data is available yet."
+  }
+}

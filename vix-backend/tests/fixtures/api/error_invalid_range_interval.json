@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "invalid_range_interval",
+    "message": "interval 1m is not available for range 1y."
+  }
+}

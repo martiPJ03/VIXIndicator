@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "invalid_parameter",
+    "message": "range must be one of: 1d, 1w, 1m, 1y, 5y."
+  }
+}

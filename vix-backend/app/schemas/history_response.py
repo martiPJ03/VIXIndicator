@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.schemas.common import SYMBOL, UtcDatetime
 from app.schemas.history_point import DailyPoint, IntradayPoint
@@ -31,6 +31,43 @@ class HistoryResponse(BaseModel):
 
     `data` is oldest first, and is all intraday points or all daily points.
     """
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "symbol": "VIX",
+                    "range": "1d",
+                    "interval": "5m",
+                    "data": [
+                        {
+                            "timestamp": "2026-12-10T15:30:00Z",
+                            "open": 17.47,
+                            "high": 17.49,
+                            "low": 17.39,
+                            "close": 17.42,
+                        }
+                    ],
+                    "last_updated": "2026-12-10T15:32:05Z",
+                },
+                {
+                    "symbol": "VIX",
+                    "range": "1y",
+                    "interval": "1d",
+                    "data": [
+                        {
+                            "date": "2026-12-10",
+                            "open": 17.75,
+                            "high": 17.9,
+                            "low": 17.2,
+                            "close": 17.42,
+                        }
+                    ],
+                    "last_updated": "2026-12-10T15:32:05Z",
+                },
+            ]
+        }
+    )
 
     symbol: str = SYMBOL
     range: HistoryRange

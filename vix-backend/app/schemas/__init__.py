@@ -1,4 +1,4 @@
-"""API response models (migrationPlan.md section 5).
+"""API response models. The contract they implement is API_CONTRACT.md.
 
 Prices are JSON numbers. Timestamps are timezone-aware and always sent as UTC
 ISO-8601; daily points carry a plain YYYY-MM-DD date instead.

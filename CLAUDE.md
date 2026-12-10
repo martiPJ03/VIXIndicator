@@ -7,3 +7,7 @@ something to update or improve for future implementations, add it here.
 
 - Use descriptive variable names instead of abbreviations.
   For example, `time_stamp` rather than `ts`.
+
+## Git
+
+- Always work on `main`. Do not create other branches.
