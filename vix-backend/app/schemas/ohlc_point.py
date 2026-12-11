@@ -1,13 +1,11 @@
-"""Candles in a history response."""
-
-import datetime as dt
+"""Base of the candles in a history response."""
 
 from pydantic import BaseModel, ConfigDict
 
-from app.schemas.common import UtcDatetime
 
+class OhlcPoint(BaseModel):
+    """Prices shared by both kinds of candle."""
 
-class _Point(BaseModel):
     # Forbidding extra keys stops one point type being read as the other.
     model_config = ConfigDict(extra="forbid")
 
@@ -15,11 +13,3 @@ class _Point(BaseModel):
     high: float
     low: float
     close: float
-
-
-class IntradayPoint(_Point):
-    timestamp: UtcDatetime
-
-
-class DailyPoint(_Point):
-    date: dt.date

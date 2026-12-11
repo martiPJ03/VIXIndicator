@@ -6,7 +6,7 @@ calls can share one transaction.
 
 import datetime as dt
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from decimal import Decimal
 from typing import Literal
 
@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, insert
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session
 
+from app.candles import Candle, DailyCandle
 from app.models import CollectorStatus, VixDaily, VixObservation
 
 # A "trading day" is a calendar day at the exchange, not in UTC.
@@ -27,26 +28,6 @@ ROLLUP_SOURCE = "rollup"
 
 # Buckets are aligned to this instant, so 30m buckets start at :00 and :30.
 _BUCKET_ORIGIN = dt.datetime(2000, 1, 1, tzinfo=dt.timezone.utc)
-
-
-@dataclass(frozen=True)
-class Candle:
-    """Intraday candle. `time_stamp` is timezone-aware."""
-
-    time_stamp: dt.datetime
-    open: Decimal
-    high: Decimal
-    low: Decimal
-    close: Decimal
-
-
-@dataclass(frozen=True)
-class DailyCandle:
-    date: dt.date
-    open: Decimal
-    high: Decimal
-    low: Decimal
-    close: Decimal
 
 
 def _trading_date(time_stamp):

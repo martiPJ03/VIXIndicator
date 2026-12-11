@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy import func, select
 
 from app import repo
+from app.candles import Candle, DailyCandle
 from app.models import CollectorStatus, VixDaily, VixObservation
-from app.repo import Candle, DailyCandle
 
 UTC = dt.timezone.utc
 MINUTE = dt.timedelta(minutes=1)

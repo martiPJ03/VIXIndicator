@@ -1,29 +1,12 @@
 """Price history (migrationPlan.md section 5)."""
 
-from enum import StrEnum
-
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.common import SYMBOL, UtcDatetime
-from app.schemas.history_point import DailyPoint, IntradayPoint
-
-
-class HistoryRange(StrEnum):
-    DAY = "1d"
-    WEEK = "1w"
-    MONTH = "1m"
-    YEAR = "1y"
-    FIVE_YEARS = "5y"
-
-
-class HistoryInterval(StrEnum):
-    """Candle size. Note that "1m" here is one minute, not one month."""
-
-    ONE_MINUTE = "1m"
-    FIVE_MINUTES = "5m"
-    THIRTY_MINUTES = "30m"
-    ONE_HOUR = "1h"
-    ONE_DAY = "1d"
+from app.schemas.daily_point import DailyPoint
+from app.schemas.history_interval import HistoryInterval
+from app.schemas.history_range import HistoryRange
+from app.schemas.intraday_point import IntradayPoint
 
 
 class HistoryResponse(BaseModel):

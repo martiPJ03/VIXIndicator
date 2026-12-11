@@ -1,17 +1,9 @@
 """Latest value (migrationPlan.md section 5)."""
 
-from enum import StrEnum
-
 from pydantic import BaseModel, ConfigDict, computed_field
 
 from app.schemas.common import SYMBOL, UtcDatetime
-
-
-class DataStatus(StrEnum):
-    CURRENT = "current"
-    DELAYED = "delayed"
-    STALE = "stale"
-    UNAVAILABLE = "unavailable"
+from app.schemas.data_status import DataStatus
 
 
 class LatestResponse(BaseModel):
