@@ -9,11 +9,23 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import repo
+from app.candles import DailyCandle
 from app.api.errors import ApiError
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.history import INTERVAL_DURATIONS, RANGE_RULES, downsample
 from app.market_calendar import HolidayListCalendar, MarketCalendar
-from app.schemas import CollectorHealth, ErrorEnvelope, HealthResponse, LatestResponse
+from app.schemas import (
+    CollectorHealth,
+    DailyPoint,
+    ErrorEnvelope,
+    HealthResponse,
+    HistoryInterval,
+    HistoryRange,
+    HistoryResponse,
+    IntradayPoint,
+    LatestResponse,
+)
 from app.staleness import get_data_status
 
 logger = logging.getLogger(__name__)
@@ -67,6 +79,54 @@ def get_latest_vix(
             stale_after=dt.timedelta(minutes=settings.stale_after_minutes),
         ),
     )
+
+
+@router.get(
+    "/vix/history",
+    responses={422: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}},
+)
+def get_vix_history(
+    range: HistoryRange,
+    interval: HistoryInterval | None = None,
+    session: Session = Depends(get_session),
+) -> HistoryResponse:
+    rule = RANGE_RULES[range]
+    interval = interval or rule.default_interval
+    if interval not in rule.allowed_intervals:
+        allowed = ", ".join(rule.allowed_intervals)
+        raise ApiError(
+            422,
+            "invalid_range_interval",
+            f"Range {range} allows only these intervals: {allowed}.",
+        )
+
+    if rule.is_daily:
+        daily_rows = repo.query_daily(session, rule.window)
+        data = [
+            DailyPoint(date=row.date, open=row.open, high=row.high, low=row.low, close=row.close)
+            for row in downsample([_to_daily_candle(row) for row in daily_rows])
+        ]
+        last_updated = daily_rows[-1].fetched_at if daily_rows else None
+    else:
+        candles = repo.query_intraday(session, rule.window, INTERVAL_DURATIONS[interval])
+        data = [
+            IntradayPoint(
+                timestamp=candle.time_stamp,
+                open=candle.open,
+                high=candle.high,
+                low=candle.low,
+                close=candle.close,
+            )
+            for candle in downsample(candles)
+        ]
+        latest = repo.get_latest(session) if candles else None
+        last_updated = latest.fetched_at if latest else None
+
+    return HistoryResponse(range=range, interval=interval, data=data, last_updated=last_updated)
+
+
+def _to_daily_candle(row) -> DailyCandle:
+    return DailyCandle(row.date, open=row.open, high=row.high, low=row.low, close=row.close)
 
 
 @router.get("/health")
