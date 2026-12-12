@@ -28,7 +28,7 @@ services:
       - "127.0.0.1:8000:8000"
     healthcheck:
       # Healthy once migrations have run and the app answers.
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
       interval: 5s
       timeout: 3s
       retries: 20
