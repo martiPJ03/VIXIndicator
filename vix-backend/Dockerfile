@@ -1,4 +1,4 @@
-# One image for both the API and (later) the worker; they differ only in command.
+# One image for both the API and the worker; they differ only in command.
 FROM python:3.13-slim
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

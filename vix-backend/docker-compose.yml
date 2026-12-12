@@ -26,8 +26,27 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-vix}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vix}
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:
+      # Healthy once migrations have run and the app answers.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
     depends_on:
       postgres:
+        condition: service_healthy
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-vix}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vix}
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      api:
+        # The api container runs the migrations; wait until they are done.
         condition: service_healthy
 
 volumes:
