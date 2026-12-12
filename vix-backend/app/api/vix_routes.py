@@ -4,13 +4,14 @@ import datetime as dt
 import logging
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import repo
 from app.candles import DailyCandle
 from app.api.errors import ApiError
+from app.api.rate_limit import RATE_LIMIT_SCOPE, current_limit, limiter
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.history import INTERVAL_DURATIONS, RANGE_RULES, downsample
@@ -31,6 +32,9 @@ from app.staleness import get_data_status
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1")
+
+LATEST_CACHE_CONTROL = "public, max-age=30"
+HISTORY_CACHE_CONTROL = "public, max-age=300"
 
 
 def get_current_time() -> dt.datetime:
@@ -54,8 +58,13 @@ def _compare_to_close(value: Decimal, previous_close: Decimal | None) -> dict:
     }
 
 
-@router.get("/vix/latest", responses={503: {"model": ErrorEnvelope}})
+@router.get(
+    "/vix/latest", responses={429: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}}
+)
+@limiter.shared_limit(current_limit, scope=RATE_LIMIT_SCOPE)
 def get_latest_vix(
+    request: Request,
+    response: Response,
     session: Session = Depends(get_session),
     now: dt.datetime = Depends(get_current_time),
     calendar: MarketCalendar = Depends(get_market_calendar),
@@ -64,6 +73,8 @@ def get_latest_vix(
     observation = repo.get_latest(session)
     if observation is None:
         raise ApiError(503, "data_unavailable", "No VIX data is available yet.")
+
+    response.headers["Cache-Control"] = LATEST_CACHE_CONTROL
 
     previous_close = repo.get_previous_close(session, observation.time_stamp)
     return LatestResponse(
@@ -83,13 +94,21 @@ def get_latest_vix(
 
 @router.get(
     "/vix/history",
-    responses={422: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}},
+    responses={
+        422: {"model": ErrorEnvelope},
+        429: {"model": ErrorEnvelope},
+        503: {"model": ErrorEnvelope},
+    },
 )
+@limiter.shared_limit(current_limit, scope=RATE_LIMIT_SCOPE)
 def get_vix_history(
+    request: Request,
+    response: Response,
     range: HistoryRange,
     interval: HistoryInterval | None = None,
     session: Session = Depends(get_session),
 ) -> HistoryResponse:
+    response.headers["Cache-Control"] = HISTORY_CACHE_CONTROL
     rule = RANGE_RULES[range]
     interval = interval or rule.default_interval
     if interval not in rule.allowed_intervals:

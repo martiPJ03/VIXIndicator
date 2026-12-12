@@ -60,3 +60,13 @@ def session(engine):
         with Session(connection, join_transaction_mode="create_savepoint") as session:
             yield session
         transaction.rollback()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """The limiter counts per process, so tests must not share counts."""
+    from app.api.rate_limit import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()
