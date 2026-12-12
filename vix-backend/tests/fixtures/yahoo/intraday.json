@@ -1,0 +1,150 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "^VIX",
+          "exchangeName": "CXI",
+          "isCMEFuture": false,
+          "fullExchangeName": "Cboe Indices",
+          "instrumentType": "INDEX",
+          "firstTradeDate": 631267200,
+          "regularMarketTime": 1797023701,
+          "hasPrePostMarketData": false,
+          "gmtoffset": -21600,
+          "timezone": "CST",
+          "exchangeTimezoneName": "America/Chicago",
+          "regularMarketPrice": 23.25,
+          "regularMarketChangePercent": -11.361,
+          "fulldayPrice": 23.25,
+          "fulldayChange": -2.98,
+          "fulldayChangePercent": -11.361,
+          "fiftyTwoWeekHigh": 40.03,
+          "fiftyTwoWeekLow": 13.38,
+          "regularMarketDayHigh": 27.95,
+          "regularMarketDayLow": 22.68,
+          "regularMarketVolume": 0,
+          "longName": "CBOE Volatility Index",
+          "shortName": "CBOE Volatility Index",
+          "chartPreviousClose": 26.23,
+          "previousClose": 26.23,
+          "scale": 3,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": {
+              "timezone": "CST",
+              "start": 1796976000,
+              "end": 1796976000,
+              "gmtoffset": -21600
+            },
+            "regular": {
+              "timezone": "CST",
+              "start": 1796976000,
+              "end": 1797023700,
+              "gmtoffset": -21600
+            },
+            "post": {
+              "timezone": "CST",
+              "start": 1797023700,
+              "end": 1797023700,
+              "gmtoffset": -21600
+            }
+          },
+          "tradingPeriods": [
+            [
+              {
+                "timezone": "CST",
+                "start": 1796976000,
+                "end": 1797023700,
+                "gmtoffset": -21600
+              }
+            ]
+          ],
+          "dataGranularity": "1m",
+          "range": "1d",
+          "validRanges": [
+            "1d",
+            "5d",
+            "1mo",
+            "3mo",
+            "6mo",
+            "1y",
+            "2y",
+            "5y",
+            "10y",
+            "ytd",
+            "max"
+          ]
+        },
+        "timestamp": [
+          1796976900,
+          1796976960,
+          1796977020,
+          1796977080,
+          1796977140,
+          1796977200,
+          1796977260,
+          1796977320
+        ],
+        "indicators": {
+          "quote": [
+            {
+              "volume": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "open": [
+                27.3700008392334,
+                27.40999984741211,
+                27.530000686645508,
+                27.579999923706055,
+                27.65999984741211,
+                27.729999542236328,
+                27.700000762939453,
+                27.65999984741211
+              ],
+              "high": [
+                27.40999984741211,
+                27.520000457763672,
+                27.56999969482422,
+                27.670000076293945,
+                27.729999542236328,
+                27.729999542236328,
+                27.700000762939453,
+                27.690000534057617
+              ],
+              "close": [
+                27.40999984741211,
+                27.520000457763672,
+                27.56999969482422,
+                27.670000076293945,
+                27.729999542236328,
+                27.700000762939453,
+                27.65999984741211,
+                27.690000534057617
+              ],
+              "low": [
+                27.3700008392334,
+                27.40999984741211,
+                27.510000228881836,
+                27.579999923706055,
+                27.65999984741211,
+                27.690000534057617,
+                27.65999984741211,
+                27.649999618530273
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}
