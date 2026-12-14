@@ -1,23 +1,43 @@
+import 'data_status.dart';
+
 class VixData {
- 	final double currentValue;
-	final double valueChange;
-	final double valueChangePercent;
-	final DateTime lastTradeTime;
+  final double currentValue;
 
-	VixData({
-		required this.currentValue,
-		required this.valueChange,
-		required this.valueChangePercent,
-		required this.lastTradeTime,
-  	});
+  /// Null when the backend has no earlier daily close to compare against.
+  final double? valueChange;
+  final double? valueChangePercent;
+  final double? previousClose;
 
-	factory VixData.fromJson(Map<String, dynamic> jsonFromCboe) {
-    final data = jsonFromCboe['data'] as Map<String, dynamic>;
+  /// When the value was observed at the exchange, in local time.
+  final DateTime lastTradeTime;
+
+  /// When the backend last fetched the value, in local time.
+  final DateTime? lastUpdated;
+  final DataStatus status;
+  final bool isStale;
+
+  VixData({
+    required this.currentValue,
+    required this.valueChange,
+    required this.valueChangePercent,
+    required this.lastTradeTime,
+    this.previousClose,
+    this.lastUpdated,
+    this.status = DataStatus.current,
+    this.isStale = false,
+  });
+
+  /// Parses a `GET /api/v1/vix/latest` response body.
+  factory VixData.fromApiJson(Map<String, dynamic> json) {
     return VixData(
-		currentValue: (data['current_price'] as num).toDouble(),
-		valueChange: (data['price_change'] as num).toDouble(),
-		valueChangePercent: (data['price_change_percent'] as num).toDouble(),
-		lastTradeTime: DateTime.parse(data['last_trade_time'] as String),
+      currentValue: (json['value'] as num).toDouble(),
+      valueChange: (json['change'] as num?)?.toDouble(),
+      valueChangePercent: (json['change_percent'] as num?)?.toDouble(),
+      previousClose: (json['previous_close'] as num?)?.toDouble(),
+      lastTradeTime: DateTime.parse(json['timestamp'] as String).toLocal(),
+      lastUpdated: DateTime.parse(json['last_updated'] as String).toLocal(),
+      status: DataStatus.fromApiValue(json['status'] as String),
+      isStale: json['is_stale'] as bool,
     );
   }
 }
