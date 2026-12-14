@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import '../models/data_status.dart';
 import '../models/vix_data.dart';
 import '../models/vix_history_point.dart';
 import '../services/vix_service.dart';
@@ -50,13 +51,19 @@ class _VixHomePageState extends State<VixHomePage> {
   Future<void> _fetchVix() async {
     try {
       final data = await _vixService.fetchVixData();
+      if (!mounted) return;
       setState(() {
         _vixData = data;
         _error = null;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.toString());
     }
+  }
+
+  Future<void> _refreshAll() async {
+    await Future.wait([_fetchVix(), _applyRange(_selectedRange)]);
   }
 
   Future<void> _initializeHistory() async {
@@ -97,16 +104,21 @@ class _VixHomePageState extends State<VixHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: _buildAppBar(),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16.0),
-        child: Column(
-          children: [
-            _buildVixValue(),
-            const SizedBox(height: 32),
-            _buildChartSection(),
-            const SizedBox(height: 12),
-            _buildRangeSelector(),
-          ],
+      body: RefreshIndicator(
+        onRefresh: _refreshAll,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(vertical: 16.0),
+          child: Column(
+            children: [
+              _buildFreshnessBanner(),
+              _buildVixValue(),
+              const SizedBox(height: 32),
+              _buildChartSection(),
+              const SizedBox(height: 12),
+              _buildRangeSelector(),
+            ],
+          ),
         ),
       ),
     );
@@ -124,6 +136,46 @@ class _VixHomePageState extends State<VixHomePage> {
         ),
       ),
     );
+  }
+
+  /// Warns when the backend reports the value as delayed or stale.
+  Widget _buildFreshnessBanner() {
+    final data = _vixData;
+    if (data == null || _error != null) return const SizedBox.shrink();
+
+    final isStale = data.isStale || data.status == DataStatus.stale;
+    final isDelayed = data.status == DataStatus.delayed;
+    if (!isStale && !isDelayed) return const SizedBox.shrink();
+
+    final message = isStale
+        ? 'Data is out of date. Last update: ${_formatTime(data.lastTradeTime)}'
+        : 'Data is delayed. Last update: ${_formatTime(data.lastTradeTime)}';
+    final color = isStale ? Colors.red : Colors.orange;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber, color: color),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message)),
+        ],
+      ),
+    );
+  }
+
+  String _formatTime(DateTime time) {
+    final month = time.month.toString().padLeft(2, '0');
+    final day = time.day.toString().padLeft(2, '0');
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$month-$day $hour:$minute';
   }
 
   Widget _buildVixValue() {
@@ -206,7 +258,18 @@ class _VixHomePageState extends State<VixHomePage> {
 
     if (_historyError != null && _chartPoints.isEmpty) {
       return Center(
-        child: Text('Could not load history: $_historyError'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Could not load history: $_historyError'),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+              onPressed: () => _applyRange(_selectedRange),
+            ),
+          ],
+        ),
       );
     }
 
