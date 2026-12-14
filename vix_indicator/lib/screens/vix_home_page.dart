@@ -13,9 +13,13 @@ class VixHomePage extends StatefulWidget {
     super.key, 
     required this.title,
     this.onChartInteractionChanged,
+    this.vixService,
+    this.vixHistoryService,
   });
 
   final String title;
+  final VixService? vixService;
+  final VixHistoryService? vixHistoryService;
   final ValueChanged<bool>? onChartInteractionChanged;
 
   @override
@@ -23,12 +27,13 @@ class VixHomePage extends StatefulWidget {
 }
 
 class _VixHomePageState extends State<VixHomePage> {
-  final VixService _vixService = VixService();
+  late final VixService _vixService = widget.vixService ?? VixService();
   VixData? _vixData;
   String? _error;
   Timer? _pollTimer;
 
-  final VixHistoryService _vixHistoryService = VixHistoryService();
+  late final VixHistoryService _vixHistoryService =
+      widget.vixHistoryService ?? VixHistoryService();
   List<VixHistoryPoint> _chartPoints = [];
   ChartRange _selectedRange = ChartRange.week;
   bool _isLoadingHistory = false;
