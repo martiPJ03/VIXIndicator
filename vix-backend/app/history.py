@@ -45,7 +45,12 @@ RANGE_RULES: dict[HistoryRange, RangeRule] = {
             HistoryInterval.ONE_HOUR,
         ),
     ),
-    HistoryRange.MONTH: RangeRule(dt.timedelta(days=31), HistoryInterval.ONE_DAY, _DAILY_ONLY),
+    # Matches INTRADAY_RETENTION in repo.py: older intraday candles are rolled up.
+    HistoryRange.MONTH: RangeRule(
+        dt.timedelta(days=30),
+        HistoryInterval.ONE_HOUR,
+        (HistoryInterval.ONE_HOUR,),
+    ),
     HistoryRange.YEAR: RangeRule(dt.timedelta(days=365), HistoryInterval.ONE_DAY, _DAILY_ONLY),
     HistoryRange.FIVE_YEARS: RangeRule(
         dt.timedelta(days=1826), HistoryInterval.ONE_DAY, _DAILY_ONLY

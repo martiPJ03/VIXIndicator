@@ -118,9 +118,9 @@ void main() {
     });
 
     test('keeps the calendar date of daily candles', () {
-      final points = _parseHistory('history_1m.json');
+      final points = _parseHistory('history_1y.json');
 
-      expect(points.first.date, DateTime(2026, 11, 10));
+      expect(points.first.date, DateTime(2025, 12, 11));
       expect(points.last.date, DateTime(2026, 12, 10));
       expect(points.first.date.isUtc, isFalse);
     });

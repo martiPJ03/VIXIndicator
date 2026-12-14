@@ -104,7 +104,7 @@ it and treat it like `stale`.
 | --- | --- | --- | --- | --- |
 | `1d` | 24 hours | `5m` | `1m`, `5m`, `30m`, `1h` | intraday |
 | `1w` | 7 days | `30m` | `5m`, `30m`, `1h` | intraday |
-| `1m` | 31 days | `1d` | `1d` | daily |
+| `1m` | 30 days | `1h` | `1h` | intraday |
 | `1y` | 365 days | `1d` | `1d` | daily |
 | `5y` | 1826 days | `1d` | `1d` | daily |
 
@@ -216,8 +216,8 @@ In `tests/fixtures/api/`. History fixtures are shortened to a few candles.
 | `latest_delayed.json` | `200` latest, delayed |
 | `latest_stale.json` | `200` latest, stale |
 | `latest_no_previous_close.json` | `200` latest, nothing to compare against |
-| `history_1d.json`, `history_1w.json` | `200` history, intraday |
-| `history_1m.json`, `history_1y.json`, `history_5y.json` | `200` history, daily |
+| `history_1d.json`, `history_1w.json`, `history_1m.json` | `200` history, intraday |
+| `history_1y.json`, `history_5y.json` | `200` history, daily |
 | `history_empty.json` | `200` history, no data |
 | `health_ok.json`, `health_degraded.json` | `200` health |
 | `error_<code>.json` | Error body for that `code` |

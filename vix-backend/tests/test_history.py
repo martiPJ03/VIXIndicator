@@ -34,6 +34,7 @@ def add_days(session, count, last=dt.date(2026, 12, 10)):
         ("1w", None, 9 * 24 * 60, 7 * 48),  # defaults to 30m
         ("1w", "5m", 9 * 24 * 60, 7 * 24 * 12 // 2),  # 2016 buckets, merged in pairs
         ("1w", "1h", 9 * 24 * 60, 7 * 24),
+        ("1m", None, 32 * 24 * 60, 30 * 24),  # defaults to 1h
     ],
 )
 def test_intraday_ranges(client, session, range_name, interval, minutes, expected_count):
@@ -45,7 +46,8 @@ def test_intraday_ranges(client, session, range_name, interval, minutes, expecte
     assert response.status_code == 200
     body = response.json()
     assert body["range"] == range_name
-    assert body["interval"] == (interval or ("5m" if range_name == "1d" else "30m"))
+    default_interval = {"1d": "5m", "1w": "30m", "1m": "1h"}[range_name]
+    assert body["interval"] == (interval or default_interval)
     assert len(body["data"]) == expected_count
     assert all("timestamp" in point and "date" not in point for point in body["data"])
     stamps = [point["timestamp"] for point in body["data"]]
@@ -72,7 +74,7 @@ def test_intraday_candles_are_aligned_and_merged(client, session):
 
 @pytest.mark.parametrize(
     "range_name, days, expected_count",
-    [("1m", 60, 31), ("1y", 500, 365), ("5y", 2000, 1826)],
+    [("1y", 500, 365), ("5y", 2000, 1826)],
 )
 def test_daily_ranges(client, session, range_name, days, expected_count):
     add_days(session, days)
@@ -114,7 +116,7 @@ def test_empty_database_gives_empty_data(client, range_name):
 
 @pytest.mark.parametrize(
     "range_name, interval",
-    [("1d", "1d"), ("1w", "1m"), ("1m", "1h"), ("1y", "5m")],
+    [("1d", "1d"), ("1w", "1m"), ("1m", "1d"), ("1m", "5m"), ("1y", "5m")],
 )
 def test_disallowed_pair_is_422(client, range_name, interval):
     response = client.get(URL, params={"range": range_name, "interval": interval})

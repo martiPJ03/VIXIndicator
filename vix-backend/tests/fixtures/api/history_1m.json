@@ -1,13 +1,13 @@
 {
   "symbol": "VIX",
   "range": "1m",
-  "interval": "1d",
+  "interval": "1h",
   "data": [
-    {"date": "2026-11-10", "open": 19.2, "high": 19.85, "low": 18.9, "close": 19.41},
-    {"date": "2026-11-20", "open": 20.1, "high": 21.3, "low": 19.75, "close": 20.62},
-    {"date": "2026-12-01", "open": 18.7, "high": 19.05, "low": 18.2, "close": 18.33},
-    {"date": "2026-12-09", "open": 18.12, "high": 18.35, "low": 17.65, "close": 17.8},
-    {"date": "2026-12-10", "open": 17.75, "high": 17.9, "low": 17.2, "close": 17.42}
+    {"timestamp": "2026-11-11T15:00:00Z", "open": 19.2, "high": 19.85, "low": 18.9, "close": 19.41},
+    {"timestamp": "2026-11-20T16:00:00Z", "open": 20.1, "high": 21.3, "low": 19.75, "close": 20.62},
+    {"timestamp": "2026-12-01T15:00:00Z", "open": 18.7, "high": 19.05, "low": 18.2, "close": 18.33},
+    {"timestamp": "2026-12-09T15:00:00Z", "open": 18.12, "high": 18.35, "low": 17.65, "close": 17.8},
+    {"timestamp": "2026-12-10T15:00:00Z", "open": 17.75, "high": 17.9, "low": 17.2, "close": 17.42}
   ],
   "last_updated": "2026-12-10T15:32:05Z"
 }
