@@ -24,7 +24,11 @@ services:
     environment:
       # Overrides the host-side URL in .env: inside compose the host is "postgres".
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-vix}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vix}
+      # Trust X-Forwarded-For only from the tunnel container (fixed address below),
+      # so the rate limit sees the real client and clients cannot spoof it.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.28.0.10}
     ports:
+      # Loopback only: the public entry point is the Cloudflare tunnel.
       - "127.0.0.1:8000:8000"
     healthcheck:
       # Healthy once migrations have run and the app answers.
@@ -48,6 +52,29 @@ services:
       api:
         # The api container runs the migrations; wait until they are done.
         condition: service_healthy
+
+  # Public HTTPS entry point. Outbound-only connection to Cloudflare: no router
+  # ports are opened. Start with: docker compose --profile tunnel up -d
+  # In the Cloudflare dashboard, point the tunnel's public hostname to http://api:8000
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
 
 volumes:
   pgdata:

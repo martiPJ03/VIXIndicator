@@ -68,3 +68,43 @@ docker compose down               # stop (data kept); add -v to DELETE the datab
 ```
 
 Tests use saved Yahoo fixtures; they never call Yahoo.
+
+## Public access with Cloudflare Tunnel
+
+`cloudflared` makes an outbound connection to Cloudflare and exposes the API at a
+public HTTPS URL. No router ports are opened, and the API port stays bound to
+`127.0.0.1`. The same compose file works unchanged on a VPS.
+
+### One-time setup
+1. Have a domain on Cloudflare (a free account is enough for the tunnel; the domain
+   costs about 10 EUR/year). A stable URL requires a named tunnel, not a quick tunnel.
+2. Cloudflare dashboard -> Zero Trust -> Networks -> Tunnels -> Create a tunnel
+   (type *Cloudflared*). Copy the token.
+3. Under *Public hostnames* add `api.<your-domain>` -> service `HTTP` `api:8000`.
+4. Put the token in `.env` as `TUNNEL_TOKEN=...`.
+5. `docker compose --profile tunnel up -d`
+6. Check: `curl https://api.<your-domain>/api/v1/health`
+
+### Why the fixed subnet
+The `tunnel` container has the fixed address `172.28.0.10`. The API trusts
+`X-Forwarded-For` only from that address (`FORWARDED_ALLOW_IPS`), so the 60/min
+rate limit is per real client and cannot be bypassed by sending a forged header.
+Never set `FORWARDED_ALLOW_IPS=*`.
+
+### Flutter build
+HTTPS needs no cleartext exception in Android:
+
+```powershell
+flutter build apk --release --dart-define=API_BASE_URL=https://api.<your-domain>
+```
+
+### Moving to a VPS
+Copy `vix-backend/` and `.env`, run `docker compose --profile tunnel up -d`, and
+restore a `pg_dump` of `vix_daily`. The tunnel and the public URL stay the same, so
+the app needs no rebuild. Stop the tunnel on the PC first: two connectors with the
+same token would split traffic between both machines.
+
+### Security notes
+- The API is public and read-only. `/docs` is also reachable; disable it in
+  `app/main.py` if you do not want that.
+- Optional: add a Cloudflare rate-limiting or WAF rule on the hostname.
