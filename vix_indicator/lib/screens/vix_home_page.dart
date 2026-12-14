@@ -3,21 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../models/vix_data.dart';
 import '../models/vix_history_point.dart';
-import '../models/intraday_point.dart';
 import '../services/vix_service.dart';
 import '../services/vix_history_service.dart';
 import '../services/history_range_storage_service.dart';
-import '../services/intraday_history_storage_service.dart';
-
-extension on ChartRange {
-  VixTimeRange? get serviceRange => switch (this) {
-    ChartRange.day => null,
-    ChartRange.week => VixTimeRange.week,
-    ChartRange.month => VixTimeRange.month,
-    ChartRange.year => VixTimeRange.year,
-    ChartRange.fiveYear => VixTimeRange.fiveYear,
-  };
-}
 
 class VixHomePage extends StatefulWidget {
   const VixHomePage({
@@ -40,7 +28,6 @@ class _VixHomePageState extends State<VixHomePage> {
   Timer? _pollTimer;
 
   final VixHistoryService _vixHistoryService = VixHistoryService();
-  List<VixHistoryPoint> _fullVixHistory = [];
   List<VixHistoryPoint> _chartPoints = [];
   ChartRange _selectedRange = ChartRange.week;
   bool _isLoadingHistory = false;
@@ -76,87 +63,34 @@ class _VixHomePageState extends State<VixHomePage> {
     final savedRange = await HistoryRangeStorageService.loadHistoryRange();
     final rangeToApply = savedRange ?? _selectedRange;
 
-    if (mounted) {
-      setState(() {
-        _selectedRange = rangeToApply;
-      });
-    }
-
-    if (rangeToApply == ChartRange.day) {
-      await _applyRange(ChartRange.day);
-      unawaited(_loadHistory(showLoadingIndicator: false));
-    } else {
-      await _loadHistory();
-    }
+    if (!mounted) return;
+    await _applyRange(rangeToApply);
   }
 
-  Future<void> _loadHistory({bool showLoadingIndicator = true}) async {
-    if (showLoadingIndicator) {
-      setState(() => _isLoadingHistory = true);
-    }
-    try {
-      final history = await _vixHistoryService.fetchVixHistory();
-      _fullVixHistory = history;
-      _historyError = null;
-      if (showLoadingIndicator) {
-        await _applyRange(_selectedRange);
-      }
-    } catch (e) {
-      _historyError = e.toString();
-      if (showLoadingIndicator) {
-        setState(() {});
-      }
-    } finally {
-      if (showLoadingIndicator) {
-        setState(() => _isLoadingHistory = false);
-      }
-    }
-}
-
-  Future<void> _applyRange(ChartRange range) async{
-    if (range == ChartRange.day) {
-      setState(() {
-        _selectedRange = range;
-        _isLoadingHistory = true;
-        _historyError = null;
-      });
-      
-      try {
-        final points = await IntradayHistoryStorageService.loadPoints();
-        setState((){
-          _chartPoints = points.map(_toHistoryPoint).toList();
-        });
-      } catch (e) {
-        setState(() => _historyError = e.toString());
-      } finally {
-        setState(() => _isLoadingHistory = false);
-      }
-
-      await HistoryRangeStorageService.saveHistoryRange(range);
-      return;
-    }
-
-    final serviceRange = range.serviceRange;
-    if (serviceRange == null) {
-      return;
-    }
-
-    setState((){
+  Future<void> _applyRange(ChartRange range) async {
+    setState(() {
       _selectedRange = range;
-      _chartPoints = _vixHistoryService.filterByTimeRange(_fullVixHistory, range.serviceRange!);
+      _isLoadingHistory = true;
+      _historyError = null;
     });
 
-    HistoryRangeStorageService.saveHistoryRange(range);
-  }
+    try {
+      final points = await _vixHistoryService.fetchHistory(range);
+      if (!mounted || _selectedRange != range) return;
+      setState(() => _chartPoints = points);
+    } catch (e) {
+      if (!mounted || _selectedRange != range) return;
+      setState(() {
+        _chartPoints = [];
+        _historyError = e.toString();
+      });
+    } finally {
+      if (mounted && _selectedRange == range) {
+        setState(() => _isLoadingHistory = false);
+      }
+    }
 
-  VixHistoryPoint _toHistoryPoint(IntradayPoint point) {
-    return VixHistoryPoint(
-      date: point.timestamp,
-      open: point.value,
-      high: point.value,
-      low: point.value,
-      close: point.value,
-    );
+    await HistoryRangeStorageService.saveHistoryRange(range);
   }
 
   @override
@@ -325,16 +259,13 @@ class _VixHomePageState extends State<VixHomePage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: ChartRange.values.map((range) {
-          final isEnabled = range.serviceRange != null;
           final isSelected = range == _selectedRange;
 
           return Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2.0),
               child: OutlinedButton(
-                onPressed: isEnabled
-                    ? () => _applyRange(range)
-                    : null,
+                onPressed: () => _applyRange(range),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     vertical: 8.0,

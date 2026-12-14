@@ -10,6 +10,9 @@ extension ChartRangeLabel on ChartRange {
     ChartRange.year => '1Y',
     ChartRange.fiveYear => '5Y',
   };
+
+  /// The `range` query value of `GET /api/v1/vix/history`.
+  String get apiValue => label.toLowerCase();
 }
 
 class HistoryRangeStorageService {
