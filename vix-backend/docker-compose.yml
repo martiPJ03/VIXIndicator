@@ -70,6 +70,23 @@ services:
       api:
         condition: service_healthy
 
+  # Throwaway test tunnel: no Cloudflare account or domain. The URL
+  # https://<random>.trycloudflare.com is printed in the logs and changes on every
+  # start. Use instead of "tunnel", never together (they share one address):
+  #   docker compose --profile quicktunnel up -d
+  #   docker compose logs quicktunnel | grep trycloudflare
+  quicktunnel:
+    profiles: ["quicktunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: "no"
+    command: tunnel --no-autoupdate --url http://api:8000
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
+    depends_on:
+      api:
+        condition: service_healthy
+
 networks:
   default:
     ipam:

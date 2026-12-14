@@ -75,7 +75,17 @@ Tests use saved Yahoo fixtures; they never call Yahoo.
 public HTTPS URL. No router ports are opened, and the API port stays bound to
 `127.0.0.1`. The same compose file works unchanged on a VPS.
 
-### One-time setup
+### Quick test without account or domain
+```powershell
+docker compose --profile quicktunnel up -d
+docker compose logs quicktunnel | Select-String trycloudflare
+curl https://<printed-url>/api/v1/health
+```
+The URL is random and changes on every restart, so it is only for testing (build the
+app with that URL in `API_BASE_URL`). Stop it with `docker compose --profile quicktunnel down`.
+Do not run it together with the permanent `tunnel` profile.
+
+### One-time setup (permanent URL)
 1. Have a domain on Cloudflare (a free account is enough for the tunnel; the domain
    costs about 10 EUR/year). A stable URL requires a named tunnel, not a quick tunnel.
 2. Cloudflare dashboard -> Zero Trust -> Networks -> Tunnels -> Create a tunnel
