@@ -1,8 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 import 'vix_service.dart';
 import 'threshold_storage_service.dart';
 import 'notifications_service.dart';
-import 'intraday_history_storage_service.dart';
 
 const String vixBackgroundTaskName = "vixThresholdCheck";
 
@@ -14,11 +14,14 @@ void vixBackgroundTaskDispatcher() {
       final vixData = await vixService.fetchVixData();
       final currentVixValue = vixData.currentValue;
 
-      await IntradayHistoryStorageService.addPointIfDue(currentVixValue);
+      if (vixData.isStale) {
+        debugPrint("VIX data is stale. Skipping threshold check.");
+        return await Future.value(true);
+      }
 
       final (upper, lower) = await ThresholdStorageService.loadThresholds();
       if (upper == null && lower == null) {
-        print("Thresholds not set. Skipping VIX check.");
+        debugPrint("Thresholds not set. Skipping VIX check.");
         return await Future.value(true);
       }
       
@@ -29,7 +32,7 @@ void vixBackgroundTaskDispatcher() {
 
       return await Future.value(true);
     } catch (e) {
-      print("Error occurred while checking VIX thresholds: $e");
+      debugPrint("Error occurred while checking VIX thresholds: $e");
       return await Future.value(false);
     }
   });
