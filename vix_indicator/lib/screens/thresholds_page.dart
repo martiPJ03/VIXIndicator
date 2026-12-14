@@ -61,12 +61,10 @@ class _ThresholdsPageState extends State<ThresholdsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.deepPurple,
         title: Text(
           'Thresholds',
           style: TextStyle(
-            color: Colors.white,
-            fontSize: 20, 
+            fontSize: 20,
             fontWeight: FontWeight.bold
           ),
         ),

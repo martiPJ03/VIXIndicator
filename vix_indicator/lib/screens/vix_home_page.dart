@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import '../theme/theme.dart';
 import '../models/data_status.dart';
 import '../models/vix_data.dart';
 import '../models/vix_history_point.dart';
@@ -131,11 +132,9 @@ class _VixHomePageState extends State<VixHomePage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: Colors.deepPurple,
       title: Text(
         widget.title,
         style: const TextStyle(
-          color: Colors.white,
           fontSize: 20,
           fontWeight: FontWeight.bold,
         ),
@@ -300,20 +299,27 @@ class _VixHomePageState extends State<VixHomePage> {
         lineTouchData: LineTouchData(
           enabled: true,
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) =>
-                const Color.fromARGB(179, 255, 255, 255),
+            getTooltipColor: (_) => AppColors.navyLight,
+            getTooltipItems: (touchedSpots) => touchedSpots
+                .map(
+                  (spot) => LineTooltipItem(
+                    spot.y.toStringAsFixed(2),
+                    const TextStyle(color: AppColors.offWhite),
+                  ),
+                )
+                .toList(),
           ),
         ),
         lineBarsData: [
           LineChartBarData(
             spots: spots,
             isCurved: true,
-            color: Colors.deepPurple,
+            color: AppColors.coral,
             barWidth: 2,
             dotData: const FlDotData(show: false),
             belowBarData: BarAreaData(
               show: true,
-              color: Colors.deepPurple.withValues(alpha: 0.15),
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
             ),
           ),
         ],
@@ -340,9 +346,9 @@ class _VixHomePageState extends State<VixHomePage> {
                     horizontal: 4.0,
                   ),
                   backgroundColor:
-                      isSelected ? Colors.deepPurple : null,
+                      isSelected ? AppColors.coral : null,
                   foregroundColor:
-                      isSelected ? Colors.white : null,
+                      isSelected ? AppColors.navy : null,
                 ),
                 child: Text(
                   range.label,
